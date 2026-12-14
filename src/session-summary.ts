@@ -225,10 +225,15 @@ export async function getSessionMessages(ctx: any, sessionId: string): Promise<C
         const { events } = await handle.read();
         return events
           .filter((e: any) => e.type === "user/message" || e.type === "assistant/message")
-          .map((e: any) => ({
-            role: e.data?.role ?? (e.type === "user/message" ? "user" : "assistant"),
-            text: textFromContent(e.data?.content),
-          }));
+          .map((e: any) => {
+            // 0.2/0.3 的 assistant/message 事件 data 是 { turn, step, message }，
+            // 真正的消息在 data.message 里；user/message 的 data 就是消息本身。
+            const message = e.type === "assistant/message" ? (e.data?.message ?? e.data) : e.data;
+            return {
+              role: message?.role ?? (e.type === "user/message" ? "user" : "assistant"),
+              text: textFromContent(message?.content),
+            };
+          });
       } finally {
         await handle.close?.();
       }

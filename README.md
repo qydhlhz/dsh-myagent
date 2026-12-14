@@ -14,7 +14,7 @@ dsh 0.2 起官方内置了文件树与预览。本项目**保留官方预览**�
 MYAGENT 模式 / 标准模式**的按钮，随时还原官方界面。内置 **区管家** —— 一个不显示对话框的
 agent：读取各对话记忆，替你维护工作区分组，标题，简介。
 
-版本号与 dsh 一一对应（本版 **v0.3.2** ↔ dsh `0.2.1-rc.2` / `0.2.1-rc.3` / `0.2.1-rc.4` / `0.2.1-rc.5`，同时适配桌面端与 `dsh web`）；
+版本号与 dsh 一一对应（本版 **v0.4.0** ↔ dsh `0.3.0-rc.2`，同时适配桌面端与 `dsh web`）；
 dsh 0.2 收紧了插件契约，0.2.1 起还会按插件的 `peerDependencies` 逐条比对运行时版本 ——
 对不上的 bundle 会在启动时被**整个跳过**，旧版插件必须升级。
 
@@ -22,10 +22,10 @@ dsh 0.2 收紧了插件契约，0.2.1 起还会按插件的 `peerDependencies` �
 
 ```sh
 # Web（dsh web）
-dsh plugin --profile web add github:qydhlhz/dsh-myagent#v0.3.2    # 装完重启 dsh
+dsh plugin --profile web add github:qydhlhz/dsh-myagent#v0.4.0    # 装完重启 dsh
 
 # 桌面端（DeepSeek Harness 应用，profile 名为 desktop）
-"D:\DSH\resources\runtime\cli\bin\dsh.cmd" plugin --profile desktop add github:qydhlhz/dsh-myagent#v0.3.2
+"D:\DSH\resources\runtime\cli\bin\dsh.cmd" plugin --profile desktop add github:qydhlhz/dsh-myagent#v0.4.0
 ```
 
 > **桌面端安装**：桌面端自带一份 dsh 运行时，profile 名固定为 `desktop`
@@ -106,16 +106,19 @@ dsh plugin --profile web add github:qydhlhz/dsh-myagent#v0.3.2    # 装完重启
 
 ## 环境要求
 
-- dsh `0.2.1-rc.2` / `0.2.1-rc.3` / `0.2.1-rc.4` / `0.2.1-rc.5`（桌面端应用与 `dsh web` 都在此列）。本插件按 0.2 契约重写：
+- dsh `0.3.0-rc.2`（桌面端应用与 `dsh web` 都在此列）。本插件按 0.2/0.3 契约重写：
   槽位用"声明账本 + `slots.inject`"；会话导航走 `uiWorkspace.openSession`；
-  会话状态统一读 `useSessionStatus`。**0.2.0-rc 及更早不再支持**。
-- 兼容性由 `package.json` 的 `peerDependencies` 声明（本版为
-  `0.2.1-rc.2 || 0.2.1-rc.3 || 0.2.1-rc.4 || 0.2.1-rc.5`；四个运行时的公开类型声明
-  逐包一致，rc.3→rc.4→rc.5 的客户端 bundle 只有构建版本号不同；devDependencies 固定 rc.5）。
+  会话状态统一读 `useSessionStatus`（0.3.0 起其状态表在 `ui-session-status` 插件，插件
+  显式注入 `uiSession.sessionStatus`）。**0.2.x 及更早不再支持**。
+- 兼容性由 `package.json` 的 `peerDependencies` 声明（本版全部钉在 `0.3.0-rc.2`，
+  cordis 为 `~4.2.0`；devDependencies 同步 0.3.0-rc.2，lock 已重锁）。
   0.2.1 起 dsh 会在加载前逐条比对运行时版本，不匹配时直接跳过整个 bundle
   （CLI 报 `skipping profile bundle "dsh-myagent"`）——升级 dsh 大版本后必须同步升级本插件。
-  用 `||` 列出多个 rc，是为了让「先装插件、后点应用更新」和「先更新应用、后装插件」
-  两种顺序都不会把插件跳过。
+- **0.3.0 迁移要点**（详见「0.4 迁移要点」一节）：侧栏内部结构改成
+  `root > scrollRegion > scrollArea(grid, nav.panelList + regionArea)`，全局面板外面
+  多了 `panelEntry` / `unpin` / `pending` 包装；`useSessionStatus` 迁到独立插件；
+  v4 会话格式拒绝 `kind:"plugin"` 的消息 source；primitives `Menu` 的 `getAnchorRect`
+  换成 `anchorPoint`。
 - 构建与测试：Node.js ≥ 22.13（测试直接运行 TypeScript）+ npm
 - 安装仓库版无需构建：`lib/` 构建产物已提交
 - 冒烟脚本 `npm run smoke` 需要能找到本机 dsh 的 `@deepseek-ai/dsh-app-boot`；找不到时用环境变量指定
@@ -133,6 +136,24 @@ dsh plugin --profile web add github:qydhlhz/dsh-myagent#v0.3.2    # 装完重启
 | 图标组件 | `IconXxx16` / `IconXxx14`（按尺寸分号） | `IconXxxRegular` / `IconXxxMedium`（按笔画权重分号，尺寸走 `size` prop） |
 | `Modal` | `closeLabel` 可省略 | `closeLabel` **必填**（无障碍关闭按钮文案） |
 | cordis | `^4.0.1` | `~4.0.4` |
+
+### 0.3 / 0.4 迁移要点（dsh 0.3.0-rc.2）
+
+| 变化 | 0.2.x | 0.3.0 |
+|---|---|---|
+| 侧栏 DOM | `root > nav.panelList + regionArea + footArea` | `root > scrollRegion > scrollArea(grid) > nav.panelList + regionArea`，`footArea` 仍是 `root` 直接子元素；`root` 内边距 12px → **8px** |
+| 全局面板 | `nav > button.panelRow`（「更多」为 Menu 锚点 span） | `nav > div.panelEntry > button.panelRow`（悬停显示 unpin），另加 `panelTrailing` 计数；「更多」仍是 Menu 锚点 span |
+| 会话状态 | `ui-session` 提供 `useSessionStatus` | 迁到 `@deepseek-ai/dsh-client-ui-session-status`；组件需在 `dsh.client.inject` 列出该包、Cordis `inject` 加 `uiSession.sessionStatus` |
+| v4 会话消息 source | 允许 `kind:"plugin"` | **拒绝** `kind:"plugin"`（`format v4 message requires a producer-owned source kind`）；用 `kind:"user"` 或自己的 producer kind |
+| 持久化 `assistant/message` | `data = { turn, step, message }` | 相同；读正文要取 `data.message.content` |
+| primitives `Menu` | `getAnchorRect` 定位 | 改为 `anchorPoint: {x, y}` + `contextual`（指针式菜单的光标留白/分组图标） |
+| `settings` 座位 | 账号行 `triggerRow` 有 `+4px` 宽 / `-2px` 横向 margin | `triggerRow` 为 `width:100%; margin:4px 0`（无横向外溢） |
+| cordis | `~4.0.4` | `~4.2.0` |
+
+> 0.3.0 的升级指南还要求：`ctx.menus` → `ctx.contextMenus`、Factory 内容根多一层
+> `[data-slot-factory]`、Session 保留的 `conversation` facet 等。本插件不使用共享
+> contextMenus、没有 Factory 注册，也不在插件自有面板里渲染 Conversation，故这几项
+> 不受影响；`scrollArea` 的 grid 布局在 MyAgent 模式下用 `data-fm-composite` 限定切回 flex。
 
 > ⚠️ **官方 CSS 类名哈希跨构建不稳定，本插件的底栏 CSS 已改为不写死哈希。**
 > 官方侧栏的类名是 CSS Modules 哈希，前缀由**构建机的源码绝对路径**决定 —— 同一个
@@ -162,18 +183,19 @@ dsh plugin --profile web add github:qydhlhz/dsh-myagent#v0.3.2    # 装完重启
 > 判据是**本插件自有属性**，不猜任何官方哈希；浏览器不支持 `:has()` 时两组都不生效 →
 > 退回官方布局。
 
-### 底栏最终形态（v0.3.1）
+### 底栏最终形态（v0.4.0）
 
 底栏被压到 **36px**（原官方 64px），把纵向空间尽量留给「工作区」与「区文件树」两棵树；
 一行里横向依次是 `[头像 + 用户名] … [全局面板图标…] [MA]`，**所有元素严格纵向居中**。
 
-六个容易踩的点，都已在源码注释里留下换算式：
+八个容易踩的点，都已在源码注释里留下换算式：
 
-1. **官方全局面板入口被搬进底栏**。它们不是本插件渲染的，而是官方的
-   `nav.<hash>panelList > button.<hash>panelRow`，与 `footArea` 是**兄弟节点** ——
-   用 `:has()` 精确锁定同时拥有这两个子元素的 sidebar root，把它变成定位上下文，
-   再整条绝对定位到底栏。官方按钮**原样留在 DOM 里**，点击行为完全不变。
-   顺带好处：它脱离文档流后，让出的整行（约 44px）自动归了两棵树。
+1. **官方全局面板入口被搬进底栏**。它们不是本插件渲染的，而是官方 `nav.<hash>panelList`
+   里的面板按钮；0.3.0 起 `nav` 在 `scrollRegion > scrollArea` 的 grid 里（不再是 root
+   的直接子元素），本插件改按 `scrollRegion` 定位：`right:28px; bottom:-30px`
+   （root padding 8 + 底栏 36 + root padding-bottom 6 → bottom = 12 − 42）。
+   `scrollArea` 的 overflow 不会裁剪它（包含块在 scrollArea 之外）。官方按钮**原样留在
+   DOM 里**，点击行为完全不变。顺带好处：它脱离文档流后，让出的整行自动归了两棵树。
 2. **0.2.1 起官方有两个全局面板**（`插件` + `自动化任务`，后者来自
    `dsh-client-ui-schedule`）。panelList 必须**横排**并钉死 24px 高：官方本身是纵排，
    两行时会向上长成 52px，第一个图标悬在底栏上方 28px、压住区文件树（0.2.1 实测）。
@@ -183,13 +205,22 @@ dsh plugin --profile web add github:qydhlhz/dsh-myagent#v0.3.2    # 装完重启
    让位阶梯因此不能按 `[class*="panelRow"]` 数，必须数 `nav` 的**全部直接子元素**
    （`nav > :nth-child(n)`）；否则第 3 档不命中、padding 停在 88px，账号行右缘会压住
    「插件」22px（rc.3 实测）。
-4. **让位宽度必须覆盖底栏右侧所有键**，且随面板数增长：
+4. **0.3.0 的 `panelEntry` 包装层要压回 24×24**：官方给每个面板入口套了
+   `div.panelEntry`（`border-inline:3px solid transparent`，会把宽度撑到 30px），并带
+   `button.panelUnpin`（悬停取消固定）与 `span.panelTrailing`（计数徽标）。底栏图标条里
+   没有它们的空间：包装层 `width/height:24px; border:0`，unpin / trailing 隐藏
+   （取消固定仍可在「更多」菜单里做）。
+5. **让位宽度必须覆盖底栏右侧所有键**，且随面板数增长：
    `padding-right = 32 + 28N`（N=1 → 60px，N=2 → 88px，N=3 → 116px；每多一个图标 = 24px + 4px 间距）。
    只按 MA 算（28px）会让用户名的**点击区与 hover 底色压到面板图标下面**。
    档位用 `nth-child(2..4)` 的选择器阶梯写死；官方以后再加面板，补一档即可。
-5. **`footArea` 的 1px 上边框不参与居中计算**，所以 padding 必须写成
+6. **0.3.0 的 `scrollArea` 是 grid 滚动画布**，`regionArea` 在 `max-content` 行里。
+   MyAgent 模式下 SidebarComposite 自带 `data-fm-composite`、两棵树自己管滚动，所以把
+   `scrollArea` 用 `:has([data-fm-composite="1"])` 限定改成 flex + `overflow:hidden`，
+   `regionArea` 吃满剩余高度；标准模式不受影响。
+7. **`footArea` 的 1px 上边框不参与居中计算**，所以 padding 必须写成
    `5px 0 6px` 而不是对称值，否则整条内容行会下移 0.5px。
-6. **官方「新版本」按钮的 Tooltip 不能被账号行的归零规则吞掉**（v0.3.1 修）。
+8. **官方「新版本」按钮的 Tooltip 不能被账号行的归零规则吞掉**（v0.3.1 修）。
    Tooltip 气泡是 `triggerRow` 的**直接子元素**、自身 `position:fixed`；底栏归零规则里的
    `*` 若把气泡改成 `static`，气泡就变成 118px 宽的 flex 项：账号行从 200 挤到 74、
    用户名截成「t…」、按钮左移 126px —— 鼠标一碰就跳，看起来是两个按钮一起闪。
@@ -214,10 +245,10 @@ dsh 原生的工作区列表有「按工作区 / **按工作区树** / 单列表
 
 ```sh
 # Web（dsh web）—— 在线安装，推荐锁定版本标签
-dsh plugin --profile web add github:qydhlhz/dsh-myagent#v0.3.2
+dsh plugin --profile web add github:qydhlhz/dsh-myagent#v0.4.0
 
 # 桌面端 —— 用应用自带的 CLI 装进 desktop profile
-"D:\DSH\resources\runtime\cli\bin\dsh.cmd" plugin --profile desktop add github:qydhlhz/dsh-myagent#v0.3.2
+"D:\DSH\resources\runtime\cli\bin\dsh.cmd" plugin --profile desktop add github:qydhlhz/dsh-myagent#v0.4.0
 
 # 或本地源码目录（开发态）
 dsh plugin --profile web add ./dsh-myagent
@@ -235,7 +266,7 @@ dsh --profile web --dump-config          # 应出现 # == dsh-myagent 与插件�
 # "profile \"desktop\" is managed exclusively by the Electron application"）；
 # 改用安装器子命令查已装版本：
 "D:\DSH\resources\runtime\cli\bin\dsh.cmd" plugin --profile desktop list
-#   → dsh-myagent@0.3.2
+#   → dsh-myagent@0.4.0
 ```
 
 重启后在 GUI（侧栏**插件**页 / 设置 → 插件列表）可见 `dsh-myagent`，侧栏出现工作区 / 区文件树面板。

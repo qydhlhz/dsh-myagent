@@ -138,8 +138,8 @@ test("账号行让出的宽度必须覆盖底栏右侧所有键（从 CSS 里取
   const maWidth = px(maRule, "width");
   const pluginWidth = px(pluginRule, "width");
   const reserved = px(areaRule, "padding-right");
-  // triggerRow 官方是 width:calc(100% + 4px) + 左右 margin -2px → 右缘比内容盒右缘多 2px
-  const TRIGGER_OVERHANG = 2;
+  // 0.3.0 的 triggerRow 是 width:100% + margin:4px 0（不再有 0.2.x 的 +4px 宽度与 -2px 横向 margin）
+  const TRIGGER_OVERHANG = 0;
   const MIN_CLEARANCE = 4; // 用户名区域与面板条之间至少要有的净空
   const PANEL_GAP = 4; // 面板条里图标之间的间距
 
@@ -153,15 +153,16 @@ test("账号行让出的宽度必须覆盖底栏右侧所有键（从 CSS 里取
   // dsh 0.2.1 起官方多了一个「自动化任务」入口（dsh-client-ui-schedule）：同一条底栏
   // 要再放一个 24px 图标，让位必须跟着涨。这一档 0.2.1 实测漏过 —— 面板条横排是对的，
   // 但账号行只让 60px，用户名点击区仍会压到第二个图标下面。
-  const twoPanelRule = RULES.find((r) =>
-    r.startsWith('div:has(> nav[class*="panelList"] > :nth-child(2))'),
-  );
+  // 0.3.0 起 nav 在 root > scrollRegion > scrollArea 里，root 不再是 nav 的直接父级。
+  const rungPrefix = (n: number) =>
+    `div:has(> [class*="footArea"]):has(> [class*="scrollRegion"] nav[class*="panelList"] > :nth-child(${n}))`;
+  const twoPanelRule = RULES.find((r) => r.startsWith(rungPrefix(2)));
   assert.ok(twoPanelRule, "两个全局面板时应有第二档让位规则");
   // 0.2.1-rc.3 起第三个入口「更多」包在 Menu 锚点 span 里，不再是 panelRow 直接子元素。
   // 档位必须数 nav 的全部直接子元素，否则第 3 档不命中（实测 padding 停在 88px，
   // 账号行右缘压住「插件」22px）。这条断言锁住「不按类名数」。
   assert.ok(
-    RULES.some((r) => r.startsWith('div:has(> nav[class*="panelList"] > :nth-child(3))')),
+    RULES.some((r) => r.startsWith(rungPrefix(3))),
     "第三档必须按 nav 直接子元素数（rc.3 的「更多」锚点 span 不含 panelRow 类名）",
   );
   const reserved2 = px(twoPanelRule!, "padding-right");
@@ -214,16 +215,15 @@ test("底栏整体压缩：行高压到 24px（头像下限），且只收纵向
 });
 
 test("官方「插件」入口被搬进底栏（绝对定位，不改官方行为）", () => {
-  const ctxRule = RULES.find((r) => r.includes(':has(> nav[class*="panelList"])'));
-  assert.ok(ctxRule, "应把同时含 panelList 与 footArea 的 root 变成定位上下文");
-  assert.ok(ctxRule.includes("position:relative"), "root 需为 relative 才能给 panelList 定位");
   const navRule = RULES.find((r) => r.startsWith('nav[class*="panelList"]{'));
   assert.ok(navRule, "应有 panelList 的搬移规则");
   assert.ok(navRule.includes("position:absolute"), "panelList 必须脱离文档流（顺带把它让出的整行还给 regionArea）");
-  // 允许小数：为了让「插件」与 MA 在同一像素行上，bottom 落在 9.5px（底栏内容盒从 x.5 起）。
-  assert.ok(/right:\d+(\.\d+)?px/.test(navRule) && /bottom:\d+(\.\d+)?px/.test(navRule), "应按右/下边偏移定位，侧栏拖宽拖窄都不错位");
+  // 0.3.0：nav 的包含块从 root 变成 scrollRegion（root > scrollRegion > scrollArea > nav）。
+  // right:28 / bottom:-30 是相对 scrollRegion 的换算值（见源码注释）。
+  assert.ok(navRule.includes("right:28px"), "0.3.0 的 nav 相对 scrollRegion 右缘让 28px（= 4px 间距 + MA 24 - root padding 8 的换算）");
+  assert.ok(navRule.includes("bottom:-30px"), "0.3.0 的 nav 要伸到 scrollRegion 下方 30px，才落在底栏内容行");
   assert.ok(navRule.includes("z-index:2"), "要压在底栏之上才点得到");
-  // 0.2.1 起官方多了「自动化任务」入口，panelList 会有两个子项。必须**横排**并把高度
+  // 0.2.1 起官方多了「自动化任务」入口，panelList 会有多个子项。必须**横排**并把高度
   // 钉死在 24px：纵排时 nav 会长成 52px，第一个图标悬到底栏上方 28px（0.2.1 实测）。
   assert.ok(navRule.includes("flex-direction:row"), "面板条必须横排（0.2.1 起可能有两个入口）");
   assert.equal(navRule.includes("flex-direction:column"), false, "不得沿用官方的纵排");
@@ -233,6 +233,32 @@ test("官方「插件」入口被搬进底栏（绝对定位，不改官方行�
   assert.ok(rowRule && rowRule.includes("width:24px;height:24px"), "「插件」按钮应与底栏 MA 同尺寸（24x24）");
   const titleRule = RULES.find((r) => r.startsWith('nav[class*="panelList"] [class*="panelTitle"]'));
   assert.ok(titleRule && titleRule.includes("display:none"), "只留图标，文字标题隐藏（否则放不进底栏）");
+  // 0.3.0：面板入口外层新增 panelEntry 包装（border-inline 3px 会撑宽），必须压回 24x24；
+  // 悬停的「取消固定」按钮与行尾计数徽标在图标条里没有空间，隐藏。
+  const entryRule = RULES.find((r) => r.startsWith('nav[class*="panelList"] > [class*="panelEntry"]'));
+  assert.ok(entryRule && entryRule.includes("width:24px;height:24px") && entryRule.includes("border:0"), "panelEntry 包装层应压回 24x24 且去掉透明 border");
+  assert.ok(
+    RULES.some((r) => r.includes('nav[class*="panelList"] [class*="panelUnpin"]') && r.includes("display:none")),
+    "取消固定按钮在底栏图标条里应隐藏",
+  );
+  assert.ok(
+    RULES.some((r) => r.includes('nav[class*="panelList"] [class*="panelTrailing"]') && r.includes("display:none")),
+    "panelTrailing 计数徽标在底栏图标条里应隐藏",
+  );
+  assert.ok(
+    RULES.some((r) => r.startsWith('nav[class*="panelList"] [class*="moreAnchor"]') && r.includes("width:24px;height:24px")),
+    "「更多」Menu 锚点应缩成 24x24",
+  );
+  // 0.3.0：MyAgent 模式下把外层 grid 滚动画布改成 flex，让 regionArea 吃满高度。
+  // 必须用 data-fm-composite 限定，标准模式（官方工作区列表）不能受影响。
+  assert.ok(
+    RULES.some((r) => r.startsWith('[class*="scrollArea"]:has([data-fm-composite="1"]){') && r.includes("display:flex") && r.includes("overflow:hidden")),
+    "scrollArea 在 MyAgent 模式下应改成 flex + overflow:hidden",
+  );
+  assert.ok(
+    RULES.some((r) => r.startsWith('[class*="scrollArea"]:has([data-fm-composite="1"]) > [class*="regionArea"]') && r.includes("flex:1")),
+    "regionArea 在 MyAgent 模式下应 flex:1",
+  );
   // 收起轨道里隐藏它 —— 56px 的轨道塞不下第三个键
   assert.ok(
     RULES.some((r) => r.includes('[class*="collapsed"]') && r.startsWith('html:not([data-windows-titlebar])') && r.includes('nav[class*="panelList"]') && r.includes("display:none")),
@@ -261,7 +287,7 @@ test("多面板让位阶梯只作用于账号 launcher 分支（否定门挂在�
     }
     return false;
   };
-  const rungs = RULES.filter((r) => r.startsWith('div:has(> nav[class*="panelList"] > :nth-child('));
+  const rungs = RULES.filter((r) => r.startsWith('div:has(> [class*="footArea"]):has(> [class*="scrollRegion"] nav[class*="panelList"] > :nth-child('));
   assert.ok(rungs.length >= 2, `应有多面板档位（至少 N=2、N=3），实际 ${rungs.length}`);
   for (const rule of rungs) {
     const selector = rule.slice(0, rule.indexOf("{"));

@@ -1,16 +1,17 @@
 // src/client/ContextMenu.tsx — 悬浮右键菜单 + 输入/确认对话框（primitives 原生样式）。
 //
 // 组件选型理由（相比自绘方案）：
-//  - primitives 的 Menu 支持 portal + getAnchorRect 模式：列表 fixed 定位到 document.body，
-//    z-index 1100（宿主编译 CSS 实测），点击外部/Esc 关闭、视口边缘 12px clamp 兜底都是
-//    内置行为——与 DSH 其它菜单（如 ui-workspace 的行菜单）完全一致，故不采用自绘。
+//  - primitives 的 Menu 支持 portal + anchorPoint 模式（0.3.0 起替换旧的 getAnchorRect）：
+//    列表 fixed 定位到 document.body，z-index 1100（宿主编译 CSS 实测），点击外部/Esc 关闭、
+//    视口边缘 12px clamp 兜底都是内置行为——与 DSH 其它菜单（如 ui-workspace 的行菜单）
+//    完全一致，故不采用自绘。`contextual` 打开指针式上下文菜单的光标留白/分组图标。
 //  - 删除二次确认（点删除 → 该项变红色"确认删除？"态 → 再点执行）由本组件持有 armed 状态、
 //    动态替换 Menu items 实现（Menu 在 open 期间 items 可变，重渲染不关闭列表）。
 //  - 输入/确认一律用 primitives Modal + Input + Button：Modal 是 portal 到 body 的模态层
 //    （宿主 z-index 1000，DOM 顺序在抽屉之后，天然盖在抽屉之上），Escape/遮罩点击关闭内置。
 //  - primitives 组件在宿主模块表（PLATFORM_MODULES）中提供的是带真实 CSS 的副本，
 //    故本文件只 import 组件本身，由 esbuild external 解析（见 scripts/build-client.mjs）。
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Button, Input, Menu, Modal } from "@deepseek-ai/dsh-client-ui-primitives";
 import type { MenuEntry } from "@deepseek-ai/dsh-client-ui-primitives";
 
@@ -69,15 +70,6 @@ export function ContextMenu({ x, y, items, onClose }: {
     [items, armedKey],
   );
 
-  const getAnchorRect = useCallback(() => {
-    // Menu portal 模式用 anchor rect 定位：Menu 内部读取 left/right/top/bottom，
-    // width/height 取 0 时 right=left=x、bottom=top=y，菜单从 (x, y) 展开。
-    // 注：side="top" 时 Menu 用 r.top - lh - 4 计算，r.top = y 即"菜单底边贴近 y"，
-    // 与 side="bottom"（r.bottom + 4）对称，翻转后都停在光标附近。
-    const rect = { left: x, top: y, right: x, bottom: y, width: 0, height: 0, x, y, toJSON: () => ({}) };
-    return rect as unknown as DOMRect;
-  }, [x, y]);
-
   // 视口边缘翻转：按估算尺寸预判溢出（primitives 菜单 min-width 218px、行高约 32px）。
   const vw = typeof window === "undefined" ? 0 : window.innerWidth;
   const vh = typeof window === "undefined" ? 0 : window.innerHeight;
@@ -101,13 +93,14 @@ export function ContextMenu({ x, y, items, onClose }: {
     <Menu
       open
       anchor={null}
+      anchorPoint={{ x, y }}
+      contextual
       items={entries}
       onSelect={handleSelect}
       onClose={onClose}
       side={side}
       align={align}
       portal
-      getAnchorRect={getAnchorRect}
     />
   );
 }

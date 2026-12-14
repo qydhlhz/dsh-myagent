@@ -75,7 +75,11 @@ import { FONT_SECONDARY } from "./ui-kit.ts";
 // sidebarRight 打开右栏预览标签页（导航控制器）；sidebarRightTabs 用于接管官方文件树类型
 // （见 registerEnhancements 里"取消官方文件树"一段）。
 // layout 已不需要：details 槽在 0.1.5 中删除。
-const inject = ["slots", "sessions", "workspaces", "uiWorkspace", "sidebarRight", "sidebarRightTabs"] as const;
+// 0.3.0：useSessionStatus 的状态表迁到 ui-session-status 插件（独立服务
+// `uiSession.sessionStatus`）。组件用它读状态就必须把该服务写进 inject，否则
+// 状态表卸载/尚未装载时 props.useSessionStatus 会缺失（升级指南
+// v0.2.2-rc.2/session-status-package 的明确要求）。
+const inject = ["slots", "sessions", "workspaces", "uiWorkspace", "sidebarRight", "sidebarRightTabs", "uiSession.sessionStatus"] as const;
 
 /**
  * 官方右栏文件树的 kind（@deepseek-ai/dsh-client-ui-sidebar-files 注册的**页面**类型）。

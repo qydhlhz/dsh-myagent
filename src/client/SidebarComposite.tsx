@@ -281,7 +281,7 @@ export function SidebarComposite(props: SidebarCompositeProps) {
   // 左右各溢出 1px，再叠 overflow:auto 就成了可见滚动条）。
   if (props.wide === false) {
     return (
-      <div style={{ display: "flex", flexDirection: "column", height: "100%", overflow: "hidden", background: "var(--dsw-specific-sidebar-fill)" }}>
+      <div data-fm-composite="1" style={{ display: "flex", flexDirection: "column", height: "100%", overflow: "hidden", background: "var(--dsw-specific-sidebar-fill)" }}>
         <RailPanel
           useSessions={props.useSessions}
           useWorkspaces={props.useWorkspaces}
@@ -300,6 +300,7 @@ export function SidebarComposite(props: SidebarCompositeProps) {
   return (
     <div
       ref={containerRef}
+      data-fm-composite="1"
       style={{ display: "flex", flexDirection: "column", height: "100%", overflow: "hidden", background: "var(--dsw-specific-sidebar-fill)" }}
     >
       <style>{SPLITTER_CSS}</style>

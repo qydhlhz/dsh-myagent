@@ -842,7 +842,10 @@ async function askSlot(
     id: `${kind}-${Math.random().toString(36).slice(2, 8)}`,
     role: "user",
     content: [{ type: "text", text: prompt }],
-    source: { kind: "plugin", plugin: "dsh-myagent" },
+    // dsh 0.3.0 的 v4 会话格式明确拒绝共享的 `kind: "plugin"`（"format v4 message
+    // requires a producer-owned source kind"）。这里只喂内部管家会话，按普通用户消息
+    // 落盘最稳（官方 map 里的 user kind；不会触发未知 kind 的处理分支）。
+    source: { kind: "user" },
   });
   const idlePromise = organizerAgent.whenIdle?.();
   if (idlePromise) {

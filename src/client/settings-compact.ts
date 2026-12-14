@@ -117,37 +117,62 @@ const CSS = `
        │    └─ button.<hash>panelRow > span.panelGlyph + span.panelTitle
        ├─ div.<hash>regionArea                 ← 工作区 + 区文件树
        └─ div.<hash>footArea                   ← 底栏
-   panelList 与 footArea 是**兄弟**：把 root 变成定位上下文，就能把这一列
+   panelList 与 footArea 那时是**兄弟**：把 root 变成定位上下文，就能把这一列
    绝对定位到底栏那一行里去。官方按钮**原样留在 DOM 里**，因此点它照旧切到对应面板，
    行为一点没变 —— 这里只改它画在哪，不接管它的任何逻辑。
    顺带的好处：panelList 脱离文档流后，regionArea 自动吃掉它让出的整行（约 44px）。
 
-   【0.2.1 适配：全局面板从 1 个变成 2 个】
-   0.2.1 起官方新增「自动化任务」入口（dsh-client-ui-schedule，order 10），panelList
-   里就有两行。旧规则只按**一个** 24x24 图标写（height:auto + bottom:12px），两行时
-   nav 会向上长成 52px：底栏那一行只放得下第二个图标，第一个（插件）悬在区文件树
-   上方 28px —— 实测 0.2.1 web 里就是这样（panelList [216,736 24x52]，MA [764..788]）。
-   现在改成**横向一排**：N 个 24px 图标 + 4px 间距，整条右缘仍距 root 右 40px
-   （= MA 24 + 间距 4 + 右侧留白 12），高度钉死 24px，与 MA 同一像素行。
-   0.2.0 只有一个入口时几何与旧版**逐像素一致**（宽 24、右缘 240、底 788/888）。
-   若官方以后再加入口，只需在下面「让位」处补一档 nth-child 规则（见 32+28N）。
+   【0.3.0 迁移：root 不再直接持有 panelList，侧栏内部改成 grid 滚动区】
+   0.3.0 的侧栏结构（dsh-client-ui-sidebar 0.3.0-rc.2 源码实测）：
+     div.root (flex column, padding 6px 8px)          ← 0.2.1 是 padding 6px 12px
+       ├─ div.logoRow
+       ├─ div.newSessionRow
+       ├─ div.scrollRegion (position:relative, flex:1)
+       │    ├─ div.scrollArea (grid; overflow:hidden auto)
+       │    │    ├─ nav.panelList  (grid-area 2/2)
+       │    │    │    ├─ div.panelEntry > button.panelRow (+ button.panelUnpin)
+       │    │    │    └─ span.moreAnchor (Menu) > button.panelRow
+       │    │    └─ div.regionArea (grid-area 4/2)
+       │    └─ span.scrollFade
+       └─ div.footArea
+   旧的 div:has(> nav.panelList):has(> footArea) 不再命中；nav 的包含块是 scrollRegion。
+   所以这里直接按 scrollRegion 定位（数值全部实测/换算过）：
+     · scrollRegion 右缘 = root 内容右缘 = root 右 − 8px（0.3.0 root padding 8）
+     · MA 右缘也 = root 内容右缘；面板条再往左留 4px 间距 → right:28px
+     · scrollRegion 下缘 = footArea 上缘（底栏高 36 + root padding-bottom 6 = 42）
+     · 底栏内容行下缘 = root 下 − 12 → 相对 scrollRegion bottom = 12 − 42 = −30px
+   scrollArea 的 overflow 不会裁剪这个绝对定位元素 —— 它的包含块在 scrollArea 之外。
+   0.3.0 还给每个面板入口套了 panelEntry（含取消固定按钮）并把「更多」入口包进
+   Menu 锚点 span；底栏图标条里放不下这些附加物：包装层压回 24x24，unpin / 计数
+   徽标隐藏（仍可在「更多」菜单里操作）。
 
-   为什么用 :has() 找 root：root 自己不创建定位上下文，而它的类名哈希跨构建不稳定
-   （见文件头说明），只能按"同时拥有 panelList 和 footArea 两个子元素"来精确锁定它。
-   两个定位数值都是**相对 root 的右/下边**算的，因此侧栏拖宽拖窄都不会错位：
-     · 底栏 [12, y, 256, 36] → 右缘距 root 右 12px、下缘距 root 下 6px
-     · MA 24x24 贴底栏右缘并被纵向居中 → 再往左留 4px 间距放面板条 → 其右缘距 root 右 40px
-     · 两者垂直居中对齐 → 面板条下缘距 root 下 12px
-       （底栏边框盒 858..894：1px 上边框 + 5px/6px padding → 内容行 864..888，
-        下缘距 root 下 = 900 − 888 = 12。改底栏高度或 padding 就要重算：
-        bottom = root 高度 −（底栏下缘 − padding-bottom − 24）。
-        实测这里差 1px 就会让面板图标与 MA 错开一行。） */
-div:has(> nav[class*="panelList"]):has(> [class*="footArea"]){position:relative}
-nav[class*="panelList"]{position:absolute;right:40px;bottom:12px;width:auto;height:24px;margin:0;padding:0;z-index:2;display:flex;flex-direction:row;align-items:center;gap:4px}
-/* min-height:0 必须写：官方 panelRow 带 min-height（36px），只写 height 压不下去
-   —— 实测 nav 仍是 24x36，图标因此比 MA 低 6px，两者对不齐。 */
-nav[class*="panelList"] [class*="panelRow"]{box-sizing:border-box;width:24px;height:24px;min-width:0;min-height:0;margin:0;padding:0;gap:0;justify-content:center;border-radius:6px}
+   【0.2.1 适配：全局面板从 1 个变成 2 个】panelList 里从 1 行变 2 行后，
+   旧规则按单行写（height:auto + bottom:12px）会让 nav 向上长成 52px、压住区文件树；
+   现在改成**横向一排**：N 个 24px 图标 + 4px 间距，高度钉死 24px，与 MA 同一像素行。
+   若官方以后再加面板，只需在下面「让位」处补一档 nth-child 规则（见 32+28N）。 */
+nav[class*="panelList"]{position:absolute;right:28px;bottom:-30px;width:auto;height:24px;margin:0;padding:0;z-index:2;display:flex;flex-direction:row;align-items:center;gap:4px}
+/* 0.3.0 的面板入口包装层：去掉 border-inline（3px 透明边框会把宽度撑到 30px）、压成 24x24。 */
+nav[class*="panelList"] > [class*="panelEntry"]{box-sizing:border-box;width:24px;height:24px;min-width:0;min-height:0;margin:0;padding:0;border:0;border-radius:6px;background:none}
+/* min-height:0 必须写：官方 panelRow 带 min-height（0.2.1 是 36px，0.3.0 是 32px），只写
+   height 压不下去 —— 图标会比 MA 低；border:0 去掉 0.3.0 新加的 3px 透明 border-inline。 */
+nav[class*="panelList"] [class*="panelRow"]{box-sizing:border-box;width:24px;height:24px;min-width:0;min-height:0;margin:0;padding:0;gap:0;justify-content:center;border:0;border-radius:6px}
 nav[class*="panelList"] [class*="panelTitle"]{display:none}
+/* 0.3.0 新增：悬停时出现的「取消固定」按钮 + 行尾计数徽标。底栏图标条放不下，隐藏；
+   取消固定仍可在「更多」菜单里做。 */
+nav[class*="panelList"] [class*="panelUnpin"],
+nav[class*="panelList"] [class*="panelTrailing"]{display:none}
+/* 「更多」入口：Menu 根节点是 span.moreAnchor（flex-direction:column），缩成 24x24，
+   里面的 button.panelRow 由上面的规则统一。 */
+nav[class*="panelList"] [class*="moreAnchor"]{width:24px;height:24px;min-width:0;min-height:0;margin:0;padding:0;flex-direction:row;justify-content:center;align-items:center}
+
+/* ── 0.3.0 的 scrollArea 是「面板列表 + 区列表」的 grid 滚动画布，regionArea 在 max-content 行里。
+   MyAgent 模式下我们接管整个 sidebar.workspaces（SidebarComposite 自带 data-fm-composite），
+   两棵树自己管滚动，所以把外层 scrollArea 从 grid 改成普通 flex 容器，让 regionArea 吃满剩余
+   高度；否则 regionArea 会被内容撑开、整条侧栏出现外层滚动。用 data-fm-composite 限定，
+   标准模式（官方工作区列表）完全不受影响。 */
+[class*="scrollArea"]:has([data-fm-composite="1"]){display:flex;flex-direction:column;overflow:hidden;grid-template-columns:none;grid-template-rows:none;margin-left:0;margin-right:0}
+[class*="scrollArea"]:has([data-fm-composite="1"]) > [class*="regionArea"]{flex:1;min-height:0;grid-area:auto}
+[class*="scrollRegion"]:has([data-fm-composite="1"]) [class*="scrollFade"]{display:none}
 
 /* ── 以下紧凑同行布局**只在**"设置席位里坐的是本插件那颗单图标 trigger"时生效 ────────
    判据是本插件自己渲染的稳定标记 data-fm-settings-trigger（见 IconOnlySettingsTrigger），
@@ -185,36 +210,29 @@ nav[class*="panelList"] [class*="panelTitle"]{display:none}
    官方给 footerActions/settingsArea 的都是 width:100%，accounts 行的 triggerRow 也仍是
    官方那套（width:calc(100% + 4px); margin:4px -2px）—— 保持不动，只有行高按上面的
    全局规则压到 24px。right:0 是相对 footArea 的 padding box，正好落在底栏右缘。 */
-/* 让出的宽度必须覆盖**底栏右侧所有键**。换算式（从 settingsArea 右缘往左量）：
+/* 让出的宽度必须覆盖**底栏右侧所有键**。换算式（0.3.0：root padding 8px，
+   settingsArea 右缘 = root 右 − 8 = 272@280；面板条相对 scrollRegion right:28px）：
      · settingsArea 右缘 → 面板条左缘 = 28px + 面板条宽
-       （28 = root 右侧留白 12 + 面板条右偏移 40）
      · 面板条宽 = 24N + 4(N−1) = 28N − 4
-     · 再加 triggerRow 外溢 2 + 净空 6
-   → padding-right = 36 + (28N − 4) = **32 + 28N**：
-     N=1 → 60（v0.2.8 的旧值，不变）
-     N=2 → 88（0.2.1 新增「自动化任务」，官方 panelList 现在两行）
-     N=3 → 116、N=4 → 144（官方以后再加全局面板时补这一档即可）
-   实测漏算的后果（用户 2026-10 报"用户名的实际点击触发区和插件的重合了"）：
-   triggerRow 官方是 width:calc(100% + 4px)、margin 左右 -2px，所以它的右缘 =
-   内容盒右缘 + 2。只让 28px 时内容盒右缘 240 → triggerRow 右缘 242，
-   而「插件」在 216..240 —— 用户名的**点击区与 hover 底色都压在插件图标下面**。
-   N=1 让 60px 后：内容盒右缘 208、triggerRow 右缘 210、「插件」左缘 216，留 6px 净空；
-   N=2 让 88px 后：面板条在 188..240（插件 188..212、自动化任务 216..240），
-   triggerRow 右缘 268−88+2 = 182 → 留 6px 净空。 */
+     · 再加净空 6（0.3.0 的 triggerRow 是 width:100% / margin:4px 0，不再有旧版 2px 外溢）
+   → 至少 30 + 28N；本文件取 **32 + 28N**（多留 2px 净空）：
+     N=1 → 60、N=2 → 88、N=3 → 116、N=4 → 144
+     （N=2 是 0.2.1 的「自动化任务」；N=3 是 0.2.1-rc.3 起「更多」入口）
+   历史（0.2.1，root padding 12 / triggerRow 有 2px 外溢）：只让 28px 会让用户名点击区
+   与 hover 底色压在插件图标下面（用户 2026-10 报的重合）；所以这里必须按面板数抬升。 */
 [class*="footArea"]:not(:has([data-fm-settings-trigger])) [class*="settingsArea"]{box-sizing:border-box;padding-right:60px}
 /* N≥2 时按 panelList 的直接子元素数抬升让位宽度。判据用 nth-child（DOM 顺序固定），
    不用 :has(nav ...) 数总数 —— CSS 没有 sibling-count 可用。
+   ⚠️ 0.3.0 起 nav 在 root > scrollRegion > scrollArea 里，root 不再是 nav 的直接父级；
+   这里用 root 的两个 :has()（直接 footArea + 深层 nav 的第 N 个子元素）定位 root。
    ⚠️ 0.2.1-rc.3 起第 3 个入口「更多」外面多了一层 Menu 锚点 span（moreAnchor），
-   它不再是 [class*="panelRow"] 的直接子元素。若继续按 panelRow 数，第 3 档永远不命中，
-   让位停在 88px：280 宽时账号行右缘 182、面板条左缘 160，直接压住「插件」22px
-   （实测；用户报的「新版本按钮和其他冲突」在 rc.3 上就是这个形态）。
-   所以这里数 nav 的**全部直接子元素**，不限定类名。
+   它不再是 [class*="panelRow"] 的直接子元素；所以数 nav 的**全部直接子元素**。
    ⚠️ 门必须挂在**主语**上（settingsArea:not(:has(trigger))），不能写成
    :has(> [class*="footArea"]:not(:has(...))) —— :has() 里嵌套 :has() 是无效选择器
    （实测 Chrome 直接判定整条规则无效，padding 仍是 60px）。 */
-div:has(> nav[class*="panelList"] > :nth-child(2)) [class*="settingsArea"]:not(:has([data-fm-settings-trigger])){padding-right:88px}
-div:has(> nav[class*="panelList"] > :nth-child(3)) [class*="settingsArea"]:not(:has([data-fm-settings-trigger])){padding-right:116px}
-div:has(> nav[class*="panelList"] > :nth-child(4)) [class*="settingsArea"]:not(:has([data-fm-settings-trigger])){padding-right:144px}
+div:has(> [class*="footArea"]):has(> [class*="scrollRegion"] nav[class*="panelList"] > :nth-child(2)) [class*="settingsArea"]:not(:has([data-fm-settings-trigger])){padding-right:88px}
+div:has(> [class*="footArea"]):has(> [class*="scrollRegion"] nav[class*="panelList"] > :nth-child(3)) [class*="settingsArea"]:not(:has([data-fm-settings-trigger])){padding-right:116px}
+div:has(> [class*="footArea"]):has(> [class*="scrollRegion"] nav[class*="panelList"] > :nth-child(4)) [class*="settingsArea"]:not(:has([data-fm-settings-trigger])){padding-right:144px}
 [class*="footArea"]:not(:has([data-fm-settings-trigger])) [class*="footerActions"]{position:absolute;right:0;top:auto;bottom:6px;transform:none;width:auto;min-width:0;padding-left:0;align-items:center}
 /* ↑ 用 bottom:6px 而不是 top:50% + translateY(-50%)：底栏有 1px 上边框，padding box 的
    50% 落在 876.5，而内容行的中心是 876 —— 实测 MA 因此比其余三个键低 0.5px。
