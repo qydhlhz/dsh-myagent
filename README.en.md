@@ -16,7 +16,7 @@ official preview** and takes over the left sidebar: it merges the three-level li
 It also ships **Butler**, an agent with no chat window of its own: it reads your
 conversations and maintains your workspace groups, titles and briefs for you.
 
-Version numbers track dsh (this release **v0.4.0** ↔ dsh `0.3.0-rc.2`, covering both the desktop app
+Version numbers track dsh (this release **v0.4.1** ↔ dsh `0.3.0-rc.3`, covering both the desktop app
 and `dsh web`); dsh 0.2 tightened the plugin contract, and since 0.2.1 the loader also compares the
 plugin's `peerDependencies` against the runtime version — a mismatch makes it **skip the whole
 bundle** at startup, so older builds must be upgraded.
@@ -26,10 +26,10 @@ dependencies; `lib/` is committed — install and go:
 
 ```sh
 # Web (dsh web)
-dsh plugin --profile web add github:qydhlhz/dsh-myagent#v0.4.0    # restart dsh afterwards
+dsh plugin --profile web add github:qydhlhz/dsh-myagent#v0.4.1    # restart dsh afterwards
 
 # Desktop app (DeepSeek Harness; its profile is named `desktop`)
-"D:\DSH\resources\runtime\cli\bin\dsh.cmd" plugin --profile desktop add github:qydhlhz/dsh-myagent#v0.4.0
+"D:\DSH\resources\runtime\cli\bin\dsh.cmd" plugin --profile desktop add github:qydhlhz/dsh-myagent#v0.4.1
 ```
 
 > **Desktop install**: the desktop app bundles its own dsh runtime, and its profile is always
@@ -89,13 +89,13 @@ dsh plugin --profile web add github:qydhlhz/dsh-myagent#v0.4.0    # restart dsh 
 
 ## Requirements
 
-- dsh `0.3.0-rc.2` (covers both the desktop app and `dsh web`). This plugin is written
+- dsh `0.3.0-rc.3` (covers both the desktop app and `dsh web`). This plugin is written
   against the 0.2/0.3 contract: slots use the "declared ledger + `slots.inject`" model; session navigation
   goes through `uiWorkspace.openSession`; session state is read from `useSessionStatus` (since 0.3.0 its
   table lives in the `ui-session-status` plugin, so the plugin explicitly injects
   `uiSession.sessionStatus`). **0.2.x and older are no longer supported.**
 - Compatibility is declared through `peerDependencies` (this release pins every dsh package at
-  `0.3.0-rc.2`, cordis at `~4.2.0`; devDependencies are pinned too and the lockfile is re-resolved).
+  `0.3.0-rc.3`, cordis at `~4.2.1`; devDependencies are pinned too and the lockfile is re-resolved).
   Since 0.2.1, dsh compares every declared dsh-package version against the runtime before loading and
   skips the whole bundle on a mismatch (`skipping profile bundle "dsh-myagent"` in the CLI) —
   upgrading dsh across a major line therefore requires upgrading this plugin.
@@ -123,7 +123,7 @@ dsh plugin --profile web add github:qydhlhz/dsh-myagent#v0.4.0    # restart dsh 
 | `Modal` | `closeLabel` optional | `closeLabel` **required** (accessible close-button label) |
 | cordis | `^4.0.1` | `~4.0.4` |
 
-### 0.3 / 0.4 migration notes (dsh 0.3.0-rc.2)
+### 0.3 / 0.4 migration notes (dsh 0.3.0-rc.3)
 
 | Change | 0.2.x | 0.3.0 |
 |---|---|---|
@@ -134,7 +134,7 @@ dsh plugin --profile web add github:qydhlhz/dsh-myagent#v0.4.0    # restart dsh 
 | Persisted `assistant/message` | `data = { turn, step, message }` | same; read text from `data.message.content` |
 | primitives `Menu` | `getAnchorRect` positioning | replaced by `anchorPoint: {x, y}` + `contextual` (cursor clearance / grouped icons for pointer menus) |
 | `settings` seat | account `triggerRow` had `+4px` width / `-2px` horizontal margin | `triggerRow` is `width:100%; margin:4px 0` (no horizontal overhang) |
-| cordis | `~4.0.4` | `~4.2.0` |
+| cordis | `~4.0.4` | `~4.2.1` |
 
 > The 0.3.0 upgrade guides also ask for `ctx.menus` → `ctx.contextMenus`, Factory content roots
 > (`[data-slot-factory]`), and the `conversation` retain facet for Conversation rendering. This plugin
@@ -245,10 +245,10 @@ official `folderPath` / `owningParentFolder` verbatim):
 
 ```sh
 # Web (dsh web) — from the GitHub source, recommended: pin a release tag
-dsh plugin --profile web add github:qydhlhz/dsh-myagent#v0.4.0
+dsh plugin --profile web add github:qydhlhz/dsh-myagent#v0.4.1
 
 # Desktop app — install into the `desktop` profile with the app's bundled CLI
-"D:\DSH\resources\runtime\cli\bin\dsh.cmd" plugin --profile desktop add github:qydhlhz/dsh-myagent#v0.4.0
+"D:\DSH\resources\runtime\cli\bin\dsh.cmd" plugin --profile desktop add github:qydhlhz/dsh-myagent#v0.4.1
 
 # Or a local source directory (development)
 dsh plugin --profile web add ./dsh-myagent
@@ -267,7 +267,7 @@ dsh --profile web --dump-config   # should contain "# == dsh-myagent" and the pl
 # --dump-config ("profile \"desktop\" is managed exclusively by the Electron application").
 # Use the installer subcommand to check the installed version instead:
 "D:\DSH\resources\runtime\cli\bin\dsh.cmd" plugin --profile desktop list
-#   → dsh-myagent@0.4.0
+#   → dsh-myagent@0.4.1
 ```
 
 After the restart you will see `dsh-myagent` under Settings → Plugins, and the sidebar shows the
