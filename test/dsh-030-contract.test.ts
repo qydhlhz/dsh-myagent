@@ -1,4 +1,4 @@
-// test/dsh-030-contract.test.ts — dsh 0.3.0 迁移（rc.2 / rc.3）的源码级回归锁。
+// test/dsh-030-contract.test.ts — dsh 0.3.0 迁移（rc.2 / rc.3 / rc.4）的源码级回归锁。
 //
 // 0.3.0 的几处变化在类型层面看不出来（服务名 inject、消息 source kind、
 // 会话事件的 assistant/message 包装），但会在运行期让功能静默降级，
@@ -22,14 +22,14 @@ test("0.3.0：dsh peer / devDeps 全部钉在当前 0.3.0 rc", () => {
   const dshPeers = Object.entries(peers).filter(([n]) => n.startsWith("@deepseek-ai/dsh"));
   assert.ok(dshPeers.length >= 6, `dsh peer 数量不对：${dshPeers.length}`);
   for (const [name, range] of dshPeers) {
-    assert.equal(range, "0.3.0-rc.3", `${name} 应钉 0.3.0-rc.3，实际 ${range}`);
+    assert.equal(range, "0.3.0-rc.4", `${name} 应钉 0.3.0-rc.4，实际 ${range}`);
   }
-  assert.equal(peers["@deepseek-ai/cordis"], "~4.2.1", "0.3.0-rc.3 的官方包统一要求 cordis ~4.2.1");
+  assert.equal(peers["@deepseek-ai/cordis"], "~4.2.1", "0.3.0 rc 的官方包统一要求 cordis ~4.2.1");
   const dev = PKG.devDependencies ?? {};
   const dshDev = Object.entries(dev).filter(([n]) => n.startsWith("@deepseek-ai/dsh"));
   assert.ok(dshDev.length >= 15, `dsh devDeps 数量不对：${dshDev.length}`);
   for (const [name, range] of dshDev) {
-    assert.equal(range, "0.3.0-rc.3", `${name} devDep 应钉 0.3.0-rc.3，实际 ${range}`);
+    assert.equal(range, "0.3.0-rc.4", `${name} devDep 应钉 0.3.0-rc.4，实际 ${range}`);
   }
   assert.equal(dev["@deepseek-ai/cordis"], "~4.2.1", "devDependencies 的 cordis 同步 ~4.2.1");
 });
